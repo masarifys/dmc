@@ -1,0 +1,6 @@
+{
+  "name": "DMC - Delliyo Medical Center",
+  "description": "Modern medical center web application with patient, doctor, and admin panels. Features booking, home care, consultation, and pharmacy.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

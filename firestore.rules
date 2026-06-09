@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function getUserRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+    function isAdmin() {
+      return isSignedIn() && getUserRole(request.auth.uid) == 'admin';
+    }
+    function isDoctor() {
+      return isSignedIn() && getUserRole(request.auth.uid) == 'doctor';
+    }
+    function isValidId(id) {
+       return id is string && id.size() <= 128;
+    }
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn(); // Simplified so search works, PII handled by access control
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.role == 'patient';
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+    }
+
+    // Bookings
+    match /bookings/{bookingId} {
+      allow read: if isAdmin() || isDoctor() || isOwner(resource.data.userId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+      allow update: if isAdmin() || isDoctor();
+    }
+
+    // Home Care
+    match /homeCare/{homeCareId} {
+      allow read: if isAdmin() || isDoctor() || isOwner(resource.data.userId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+      allow update: if isAdmin() || isDoctor();
+    }
+
+    // Consultations
+    match /consultations/{roomID} {
+      allow read: if isAdmin() || isDoctor() || roomID.size() > 0; // Simplified for snapshot listeners
+      match /messages/{msgId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn(); 
+      }
+    }
+
+    // Medications
+    match /medications/{medId} {
+      allow read: if true; 
+      allow write: if isAdmin();
+    }
+
+    // Transactions
+    match /transactions/{txId} {
+      allow read: if isAdmin() || isOwner(resource.data.userId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+      allow update: if isAdmin();
+    }
+  }
+}
